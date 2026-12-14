@@ -154,6 +154,13 @@ section.s{padding:22px 0 6px}
 .kv div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .kv small{display:block;color:var(--mut);font-size:13px}
 .kv b{font-size:17px}
+#tch{display:block;width:100%;height:230px;margin-top:6px;color:var(--ink)}
+.tl{display:grid;gap:6px;margin-top:8px}
+.tr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--f5);border-radius:10px;padding:8px 12px}
+.tr.lo{border-left-color:var(--f1)}
+.tr b{font-size:17px}.tr .v{font-weight:700;text-align:right}
+.tr small{grid-column:1/-1;color:var(--mut);font-size:13px}
+.tleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);margin-top:4px}
 #sb ul{margin:8px 0 0;padding-left:20px}#sb li{margin:4px 0}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .acts button,.acts a{background:var(--sea);color:#e8fbf8;border:0;border-radius:10px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;font-weight:600;cursor:pointer;text-decoration:none;font-size:15px}
@@ -212,11 +219,12 @@ function scoreAll(H,D,sp,busy){
 }
 const lvl=s=>s>=93?5:s>=86?4:s>=78?3:s>=68?2:s>=56?1:0;
 function best(hs,ok){let b=null;for(let i=0;i+2<hs.length;i++){const w=hs.slice(i,i+3);if(ok&&!w.every(ok))continue;const a=Math.round(w.reduce((x,o)=>x+o.s,0)/3);if(!b||a>b.s)b={s:a,a:w[0].t,e:new Date(w[2].t.getTime()+36e5)}}if(b)b.l=lvl(b.s);return b}
+function extremes(H){const E=[];for(let i=1;i<H.length-1;i++){const a=H[i-1].tide,b=H[i].tide,c=H[i+1].tide;if(a==null||b==null||c==null)continue;const hi=b>=a&&b>c,lo=b<=a&&b<c;if(!hi&&!lo)continue;const den=a-2*b+c,off=den?Math.max(-.5,Math.min(.5,.5*(a-c)/den)):0;E.push({t:new Date(H[i].t.getTime()+Math.round(off*60)*6e4),hi:hi?1:0,v:b-.25*(a-c)*off})}return E}
 function days(H,D,isFree){
- const g={};H.forEach(o=>{(g[key(o.t)]??=[]).push(o)});
+ const EX=extremes(H),g={};H.forEach(o=>{(g[key(o.t)]??=[]).push(o)});
  return Object.entries(g).filter(([,a])=>a.length>=20).map(([k,a])=>{
   const d=a[0].t,b=best(a),fb=best(a,o=>!o.busy),wh=a.map(o=>o.wh).filter(v=>v!=null);
-  const tides=[];a.forEach((o,i)=>{if(!i||i===a.length-1||o.tide==null||a[i-1].tide==null||a[i+1].tide==null)return;if(o.tide>=a[i-1].tide&&o.tide>a[i+1].tide)tides.push({t:o.t,hi:1,v:o.tide});if(o.tide<=a[i-1].tide&&o.tide<a[i+1].tide)tides.push({t:o.t,hi:0,v:o.tide})});
+  const tides=EX.filter(e=>key(e.t)===k);
   return{k,d,hs:a,free:isFree(d),best:b,fb,l:b?b.l:0,wh:[Math.min(...wh),Math.max(...wh)],danger:Math.max(...wh)>=3,tides,w:D[k]||{},moon:moonAge(d.getTime()+432e5)}});
 }
 </script>
@@ -338,19 +346,44 @@ async function makeImg(x){
  return new Promise(r=>c.toBlob(r,'image/png'));
 }
 let DL_=null;try{window.claude&&claude.use('downloads').then(d=>DL_=d).catch(()=>{})}catch(e){}
+
+const sg=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2)+' m';
+function dayEx(x){const all=[];const r=DATA[cfg.spot];if(!r)return x.tides;return x.tides}
+function tideRows(x){const all=(()=>{const r=DATA[cfg.spot];return r?extremes(r.H):x.tides})();
+ return x.tides.map(e=>{const i=all.findIndex(z=>Math.abs(z.t-e.t)<6e4),p=all[i-1],a=new Date(e.t-72e5),b=new Date(+e.t+72e5),d=p?Math.abs(e.v-p.v):null;
+  return `<div class="tr ${e.hi?'':'lo'}"><b>${e.hi?'▲ Pleamar':'▼ Bajamar'}</b><b>${hm(e.t)}</b><span class="v">${sg(e.v)}</span><small>Ventana ${hm(a)}–${hm(b)}${d!=null?` · ${e.hi?'sube':'baja'} ${d.toFixed(2)} m desde la ${e.hi?'bajamar':'pleamar'} anterior`:''}</small></div>`}).join('')||'<p class="hint">Sin datos de marea.</p>'}
+let tRO=null;
+function drawTide(x){const svg=$('#tch');if(!svg)return;const r=DATA[cfg.spot];if(!r)return;
+ const i0=r.H.indexOf(x.hs[0]),pts=r.H.slice(i0,i0+25).filter(o=>o.tide!=null);if(pts.length<3){svg.innerHTML='';return}
+ const W=svg.clientWidth||560,Hh=230,L=8,R=8,T=34,B=30,t0=x.hs[0].t.getTime(),X=t=>L+(t-t0)/864e5*(W-L-R);
+ const ev=x.tides,vs=pts.map(o=>o.tide).concat(ev.map(e=>e.v)),mn=Math.min(...vs),mx=Math.max(...vs),pad=(mx-mn)*.12||.1,Y=v=>T+(mx+pad-v)/(mx-mn+2*pad)*(Hh-T-B);
+ let g='';const w=x.w;
+ if(w.rise){g+=`<rect x="${X(t0)}" y="${T}" width="${Math.max(0,X(+w.rise)-X(t0))}" height="${Hh-T-B}" fill="#7f8c8d" opacity=".2"/><rect x="${X(+w.set)}" y="${T}" width="${Math.max(0,X(t0+864e5)-X(+w.set))}" height="${Hh-T-B}" fill="#7f8c8d" opacity=".2"/>`}
+ ev.forEach(e=>{const a=Math.max(t0,+e.t-72e5),b=Math.min(t0+864e5,+e.t+72e5);g+=`<rect x="${X(a)}" y="${T}" width="${X(b)-X(a)}" height="${Hh-T-B}" fill="${e.hi?'#4fc3f7':'#e2a63b'}" opacity=".22"/>`});
+ const P=pts.map(o=>[X(+o.t),Y(o.tide)]);let d=`M${P[0][0]} ${P[0][1]}`;for(let k=0;k<P.length-1;k++){const p0=P[k-1]||P[k],p1=P[k],p2=P[k+1],p3=P[k+2]||p2;d+=`C${p1[0]+(p2[0]-p0[0])/6} ${p1[1]+(p2[1]-p0[1])/6} ${p2[0]-(p3[0]-p1[0])/6} ${p2[1]-(p3[1]-p1[1])/6} ${p2[0]} ${p2[1]}`}
+ g+=`<path d="${d} L${P[P.length-1][0]} ${Hh-B} L${P[0][0]} ${Hh-B}Z" fill="#16a3b8" opacity=".18"/><path d="${d}" fill="none" stroke="#16a3b8" stroke-width="3"/>`;
+ for(let h=0;h<=24;h+=3){const xx=X(t0+h*36e5);g+=`<line x1="${xx}" x2="${xx}" y1="${Hh-B}" y2="${Hh-B+4}" stroke="currentColor" opacity=".4"/><text x="${Math.min(W-14,Math.max(10,xx))}" y="${Hh-8}" font-size="12" text-anchor="middle" fill="currentColor" opacity=".6">${pad2(h%24)}</text>`}
+ ev.forEach(e=>{const xx=X(+e.t),yy=Y(e.v),lx=Math.min(W-60,Math.max(60,xx)),ly=e.hi?yy-12:yy+22;g+=`<circle cx="${xx}" cy="${yy}" r="5" fill="${e.hi?'#4fc3f7':'#e2a63b'}" stroke="#fff" stroke-width="2"/><text x="${lx}" y="${Math.max(14,Math.min(Hh-B-4,ly))}" font-size="13" font-weight="700" text-anchor="middle" fill="currentColor">${e.hi?'▲':'▼'} ${hm(e.t)} · ${sg(e.v).replace(' m','')}</text>`});
+ const now=Date.now();if(now>t0&&now<t0+864e5){const xx=X(now);g+=`<line x1="${xx}" x2="${xx}" y1="${T-6}" y2="${Hh-B}" stroke="#ff6f59" stroke-width="2"/><text x="${Math.min(W-24,xx+4)}" y="${T-10}" font-size="11" fill="#ff6f59">ahora</text>`}
+ svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.innerHTML=g;
+ if(!tRO){tRO=new ResizeObserver(()=>{if($('#sh').classList.contains('on')&&window.__tx)drawTide(window.__tx)});}tRO.disconnect();tRO.observe(svg);window.__tx=x}
+const pad2=n=>String(n).padStart(2,'0');
 function sheet(i){const x=DAYS[i];if(!x)return;const w=x.w,L=lvOf(x),h=hol(x.d),s=SPN();
  const strip=x.hs.map(o=>`<i style="background:${FC[lvl(o.s)]};opacity:${lvl(o.s)?1:.5}" title="${hm(o.t)} · ${lvl(o.s)} de 5"></i>`).join('');
  $('#sb').innerHTML=`<div class="top"><div><h2 id="sht" style="margin:0">${fd(x.d)} de ${ML[x.d.getMonth()]}</h2><span class="tag ${h?'h':x.free?'l':'w'}">${h?'Feriado: '+h:dayKind(x)}</span> <span class="hint">${s.n}</span></div><button id="sx" type="button" aria-label="Cerrar">✕</button></div>
  <p style="margin:14px 0 4px">${fish(L)} <b>${x.danger&&x.l<3?'Mar peligroso':VT[x.l]}</b></p>
  <p style="margin:0">Mejor horario: <b>${hm(x.best.a)}–${hm(x.best.e)}</b></p>
- <p class="hint" style="margin:16px 0 0">Condiciones hora a hora</p><div class="strip">${strip}</div><div class="sl"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+ <h3 style="margin:18px 0 0;font-size:18px">Marea del día</h3>
+ <svg id="tch" role="img" aria-label="Gráfico de marea del día"></svg>
+ <div class="tleg"><span><span class="sw" style="background:#4fc3f744;border:1px solid #4fc3f7"></span>±2 h de la pleamar</span><span><span class="sw" style="background:#e2a63b44;border:1px solid #e2a63b"></span>±2 h de la bajamar</span><span><span class="sw" style="background:#7f8c8d33"></span>noche</span></div>
+ <div class="tl">${tideRows(x)}</div>
+ <p class="hint" style="margin:6px 0 0">Alturas respecto al nivel medio del mar (modelo Open-Meteo). Las horas pueden diferir unos minutos de la tabla oficial del puerto.</p>
+ <p class="hint" style="margin:16px 0 0">Condiciones de pesca hora a hora</p><div class="strip">${strip}</div><div class="sl"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
  <div class="kv">
  <div><small>Clima</small><b>${w.code!=null?wxName(w.code):'—'} · ${w.tmin??'—'}° / ${w.tmax??'—'}°</b>${w.rain?`<small>Lluvia ${w.rain} mm</small>`:''}</div>
  <div><small>Viento máximo</small><b>${w.wmax??'—'} km/h</b></div>
  <div><small>Oleaje</small><b>${x.wh[0].toFixed(1)}–${x.wh[1].toFixed(1)} m</b></div>
  <div><small>Luna</small><b>${moonName(x.moon)}</b></div>
- <div><small>Pleamar</small><b>${x.tides.filter(t=>t.hi).map(t=>hm(t.t)).join(' · ')||'—'}</b></div>
- <div><small>Bajamar</small><b>${x.tides.filter(t=>!t.hi).map(t=>hm(t.t)).join(' · ')||'—'}</b></div>
  <div><small>Sol</small><b>${w.rise?hm(w.rise)+' – '+hm(w.set):'—'}</b></div>
  <div><small>Agua</small><b>${x.hs[12]?.sst!=null?x.hs[12].sst.toFixed(1)+' °C':'—'}</b></div></div>
  <h3 style="margin:18px 0 0;font-size:18px">Recomendaciones</h3><ul>${recs(x).map(t=>`<li>${t}</li>`).join('')}</ul>
@@ -361,7 +394,7 @@ function sheet(i){const x=DAYS[i];if(!x)return;const w=x.w,L=lvOf(x),h=hol(x.d),
   if(DL_)$('#dl').onclick=async()=>{try{await DL_.save({filename:fn,data:blob})}catch(e){}};
   if(cs)$('#shr').onclick=async()=>{try{await navigator.share({files:[f],title:'Pesca '+fd(x.d)})}catch(e){}};
   $('#imgw').scrollIntoView({block:'nearest'})};
- $('#sh').classList.add('on');$('#sx').focus();
+ $('#sh').classList.add('on');drawTide(x);$('#sx').focus();
 }
 const close=()=>$('#sh').classList.remove('on');
 $('#sh').addEventListener('click',e=>{if(e.target.id==='sh'||e.target.closest('#sx'))close()});
