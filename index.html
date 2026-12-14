@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ventanas de pesca</title>
+<meta name="claude:search" content="App simple de pronóstico de pesca costera: un calendario de 10 días con clima, viento, luna y una nota de 0 a 5 peces por día, cruzada con el horario de trabajo del usuario. Arriba muestra un resumen en frases que destaca los días libres con buenas condiciones y los días laborales que conviene pedir. Parecido a una tabla de mareas o un calendario solunar de pesca.">
+<meta name="theme-color" content="#063f4f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f6f7,#06171c);--card:light-dark(#fff,#0c242b);--ink:light-dark(#0b2228,#e3f1f0);--mut:light-dark(#587479,#93b3b6);--line:light-dark(#dce7e8,#1b3a42);--sea:#063f4f;--free:light-dark(#e3f7f2,#0d3a36);--freeb:light-dark(#2bb39a,#38e1c6);--star:#ff6f59;--f0:light-dark(#c3cfd1,#3b5258);--f1:#e2a63b;--f3:#16a3b8;--f5:light-dark(#0b5f8a,#4fc3f7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Barlow Condensed",Inter,sans-serif;line-height:1.05;margin:0}
+h2{font-size:28px;margin:0 0 12px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+select,input,button{font:inherit;font-size:16px;color:inherit;min-height:44px}
+:focus-visible{outline:3px solid var(--freeb);outline-offset:2px}
+.fish{display:inline-flex;gap:2px;vertical-align:middle}.fish svg{width:22px;height:13px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.l{background:var(--freeb);color:#032a24}.tag.w{background:var(--line);color:var(--mut)}.tag.s{background:var(--star);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--sea);color:#e8fbf8;padding:18px 0 16px}
+header h1{font-size:clamp(32px,6vw,48px)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ctl select{background:#0a5468;border:1px solid #2a7486;border-radius:10px;padding:0 10px;color:#e8fbf8;flex:1 1 180px}
+.ctl button{background:#38e1c6;color:#032a24;border:0;border-radius:10px;padding:0 16px;font-weight:700;cursor:pointer}
+#note{font-size:13px;color:#bfe6e1;margin:10px 0 0}
+#note.demo{color:#ffd2c9}
+</style>
+<header><div class="wrap">
+<h1>Ventanas de pesca</h1>
+<div class="ctl"><select id="spot" aria-label="Lugar"></select><select id="sp" aria-label="Especie"></select><button id="ref" type="button">Actualizar</button></div>
+<p id="note">Cargando pronóstico…</p>
+</div></header>
+
+<style>
+#res{padding:22px 0 8px}
+#msgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.m{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:8px;cursor:pointer;text-align:left;color:inherit;font:inherit}
+.m.star{border:2px solid var(--star)}
+.m.ask{border:2px dashed var(--f3)}
+.m p{margin:0}
+.m .k{font-size:13px;font-weight:700;color:var(--mut)}
+</style>
+<section id="res" class="wrap"><h2>Resumen</h2><div id="msgs"></div></section>
+
+<style>
+#calw{padding:18px 0 10px}
+.leg{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--mut);margin-bottom:12px;align-items:center}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+#cal{display:grid;gap:8px}
+#cal .hd,#cal .pad{display:none}
+.t{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:64px 1fr auto;gap:4px 12px;align-items:center;cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}
+.t.free{background:var(--free);border-color:var(--freeb)}
+.t.star{border:2px solid var(--star);box-shadow:0 0 0 3px light-dark(#ff6f5922,#ff6f5933)}
+.t .dt{display:grid;line-height:1.1}
+.t .dt b{font-family:"Barlow Condensed";font-size:26px}
+.t .dt span{font-size:13px;color:var(--mut)}
+.t .wx{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:14px}
+.t .wx span{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.t .r{display:grid;justify-items:end;gap:4px}
+.t .tg{grid-column:1/-1;display:none}
+@media(min-width:860px){
+#cal{grid-template-columns:repeat(7,minmax(0,1fr))}
+#cal .hd{display:block;font-size:13px;font-weight:700;color:var(--mut);padding-left:4px}
+#cal .pad{display:block}
+.t{grid-template-columns:1fr;align-content:start;gap:8px;min-height:170px}
+.t .r{justify-items:start}
+.t .wx{flex-direction:column;align-items:flex-start;gap:4px}
+}
+</style>
+<section id="calw" class="wrap"><h2>Próximos 10 días</h2>
+<div class="leg"><span><span class="fish" id="lg5"></span> excelente</span><span><span class="fish" id="lg3"></span> buena</span><span><span class="fish" id="lg1"></span> baja</span><span><span class="sw" style="background:var(--free);border:1px solid var(--freeb)"></span>Día libre</span><span><span class="sw" style="border:2px solid var(--star)"></span>Libre y con buenas condiciones</span></div>
+<div id="cal"></div>
+<p style="font-size:13px;color:var(--mut)">Toca un día para ver las mejores horas, la marea y el oleaje.</p>
+</section>
+
+<style>
+#sh{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:9}
+#sh.on{display:flex}
+#sb{background:var(--bg);width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px 28px}
+@media(min-width:700px){#sh{align-items:center}#sb{border-radius:18px}}
+#sb .top{display:flex;justify-content:space-between;gap:10px;align-items:start}
+#sx{background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:44px;cursor:pointer}
+.strip{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;margin:6px 0 2px}
+.strip i{height:30px;border-radius:3px}
+.strip i.bz{background-image:repeating-linear-gradient(135deg,#0000 0 4px,#0006 4px 6px)!important}
+.sl{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.kv div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kv small{display:block;color:var(--mut);font-size:13px}
+.kv b{font-size:17px}
+#sb ul{margin:8px 0 0;padding-left:20px}#sb li{margin:4px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.acts button,.acts a{background:var(--sea);color:#e8fbf8;border:0;border-radius:10px;padding:0 16px;min-height:44px;display:inline-flex;align-items:center;font-weight:600;cursor:pointer;text-decoration:none;font-size:15px}
+.acts a{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#imgw{margin-top:14px;display:grid;gap:8px;justify-items:center}
+#imgw img{width:min(100%,320px);border-radius:14px;box-shadow:0 6px 24px #0004}
+</style>
+<div id="sh" role="dialog" aria-modal="true" aria-labelledby="sht"><div id="sb"></div></div>
+
+<style>
+#cfg{padding:14px 0 30px}
+#cfg summary{cursor:pointer;font-family:"Barlow Condensed";font-size:26px;font-weight:700;min-height:44px;display:flex;align-items:center}
+.wk{display:grid;grid-template-columns:4.5em 1fr 1fr;gap:6px 8px;align-items:center;max-width:460px}
+.wk label{display:flex;gap:6px;align-items:center;font-weight:600}
+.wk input[type=time],.ex input,.ex select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:0 8px;width:100%}
+.wk input:disabled{opacity:.35}
+.ex{display:flex;flex-wrap:wrap;gap:8px;max-width:460px}.ex>*{flex:1 1 130px}
+.ex button{background:var(--sea);color:#e8fbf8;border:0;border-radius:8px;padding:0 16px;cursor:pointer}
+#exl{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px;max-width:460px}
+#exl li{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px 2px 2px 12px}
+#exl button{background:none;border:0;color:var(--star);cursor:pointer;min-width:44px}
+.hint{font-size:14px;color:var(--mut)}
+footer{font-size:13px;color:var(--mut);padding:0 0 30px}
+footer a{color:var(--f3)}
+</style>
+<section id="cfg" class="wrap"><details><summary>Mi horario de trabajo</summary>
+<p class="hint">Horas ocupadas cada día, incluido el traslado. Desmarca los días que no trabajas.</p>
+<div class="wk" id="wk"></div>
+<p class="hint" style="margin-top:20px">Feriados, vacaciones o días que no puedes salir:</p>
+<div class="ex"><input type="date" id="exd" aria-label="Fecha"><select id="ext" aria-label="Tipo"><option value="libre">Día libre</option><option value="ocupado">Día ocupado</option></select><button id="exa" type="button">Agregar</button></div>
+<ul id="exl"></ul>
+</details></section>
+<footer class="wrap">La nota de peces combina oleaje (según especie), viento, marea (premia la llenante y la pleamar), luz (amanecer y atardecer) y luna (llena y nueva mueven más agua). Datos de <a href="https://open-meteo.com/">Open-Meteo</a>; confirma horas de marea en <a href="https://tablademareas.com/">tablademareas.com</a>. Es un pronóstico orientativo: revisa siempre el mar en el lugar.</footer>
+
+<script id="core">
+const SPOTS=[{id:'dichato',n:'Dichato',g:'b',lat:-36.5453,lon:-72.9397},{id:'tome',n:'Tomé',g:'b',lat:-36.6197,lon:-72.9608},{id:'punta-de-parra',n:'Punta de Parra',g:'b',lat:-36.6736,lon:-72.9708},{id:'lirquen',n:'Lirquén',g:'b',lat:-36.7067,lon:-72.9781},{id:'penco',n:'Penco',g:'b',lat:-36.7319,lon:-72.9925},{id:'taiguen',n:'Taiguén',g:'b',lat:-36.6572,lon:-73.0989},{id:'talcahuano',n:'Talcahuano',g:'b',lat:-36.7361,lon:-73.1625},{id:'hualpen',n:'Hualpén',g:'b',lat:-36.8075,lon:-73.1094},{id:'concepcion',n:'Concepción',g:'r',lat:-36.8294,lon:-73.0736},{id:'chiguayante',n:'Chiguayante',g:'r',lat:-36.9553,lon:-73.0253},{id:'hualqui',n:'Hualqui',g:'r',lat:-36.9794,lon:-72.9456},{id:'coronel',n:'Coronel',g:'a',lat:-37.0383,lon:-73.1481},{id:'lota',n:'Lota',g:'a',lat:-37.0797,lon:-73.1661},{id:'laraquete',n:'Laraquete',g:'a',lat:-37.16,lon:-73.19},{id:'arauco',n:'Arauco',g:'a',lat:-37.2406,lon:-73.3206},{id:'tubul',n:'Tubul',g:'a',lat:-37.2292,lon:-73.4386},{id:'llico',n:'Llico',g:'a',lat:-37.19,lon:-73.56},{id:'la-cal',n:'La Cal',g:'a',lat:-37.2081,lon:-73.5156},{id:'punta-lavapie',n:'Punta Lavapié',g:'a',lat:-37.1492,lon:-73.5822},{id:'locobe',n:'Locobe',g:'s',lat:-37.4192,lon:-73.6117},{id:'villarrica',n:'Villarrica',g:'s',lat:-37.4914,lon:-73.59},{id:'lebu',n:'Lebu',g:'s',lat:-37.6031,lon:-73.6575},{id:'morguilla',n:'Morguilla',g:'s',lat:-37.7069,lon:-73.6508},{id:'peleco',n:'Peleco',g:'s',lat:-37.9208,lon:-73.5019},{id:'quidico',n:'Quidico',g:'s',lat:-38.2469,lon:-73.485},{id:'tirua',n:'Tirúa',g:'s',lat:-38.34,lon:-73.5008}];
+const GR={b:'Bahía de Concepción y Talcahuano',r:'Río Biobío (marea aproximada)',a:'Golfo de Arauco',s:'Costa sur de Arauco'};
+const SP={corvina:{n:'Corvina',w:[0.4,0.8,1.8,2.8],night:.55},lenguado:{n:'Lenguado',w:[0.15,0.4,1.2,2.2],night:.35},general:{n:'Pesca general',w:[0.3,0.6,1.6,2.6],night:.5}};
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const toMin=s=>{const[a,b]=s.split(':');return +a*60+ +b};
+function sun(d,lat,lon){const r=Math.PI/180,N=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5);const dec=-23.44*Math.cos(2*Math.PI*(N+10)/365)*r,B=2*Math.PI*(N-81)/364,E=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);const c=(Math.sin(-0.833*r)-Math.sin(lat*r)*Math.sin(dec))/(Math.cos(lat*r)*Math.cos(dec));const h=Math.acos(Math.max(-1,Math.min(1,c)))/r,noon=720-4*lon-E;const u=m=>new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),0,Math.round(m)));return{rise:u(noon-4*h),set:u(noon+4*h)}}
+const moonAge=t=>(((t-Date.UTC(2000,0,6,18,14))/864e5)%29.530588+29.530588)%29.530588;
+const moonName=a=>a<1.8||a>27.7?'Luna nueva':a<5.5?'Creciente':a<9.2?'Cuarto creciente':a<12.9?'Gibosa creciente':a<16.6?'Luna llena':a<20.3?'Gibosa menguante':a<24?'Cuarto menguante':'Menguante';
+function parseT(s){const[d,h='00:00']=s.split('T'),[y,m,dd]=d.split('-'),[hh,mm]=h.split(':');return new Date(+y,m-1,+dd,+hh,+mm)}
+function demo(s){
+ const st=new Date();st.setHours(0,0,0,0);const H=[],D={},sd=Math.abs(s.lat*7+s.lon);
+ for(let i=0;i<240;i++){const t=new Date(st.getTime()+i*36e5),th=t.getTime()/36e5,day=i/24,h=t.getHours(),a=moonAge(t.getTime());
+  const amp=.78+.22*Math.cos(2*Math.PI*a/14.765),ws=Math.round(Math.max(3,9+9*Math.sin(day*1.3+sd)+15*Math.max(0,Math.sin(Math.PI*(h-11)/10))));
+  H.push({t,tide:+(amp*(.62*Math.cos(2*Math.PI*(th-3)/12.42)+.14*Math.cos(2*Math.PI*th/23.93))).toFixed(2),wh:+Math.max(.3,1.6+1.1*Math.sin(2*Math.PI*day/4.6+sd)+.12*Math.sin(h/3)).toFixed(2),sst:14.6,ws,wg:Math.round(ws*1.5),pr:Math.sin(day*2.1+sd)>.93?2.5:0})}
+ for(let k=0;k<10;k++){const d=new Date(st.getTime()+k*864e5),x=Math.sin(k*2.1+sd),hs=H.slice(k*24,k*24+24);D[key(d)]={...sun(d,s.lat,s.lon),code:x>.9?61:x>.4?3:x>-.2?2:0,tmax:Math.round(19+4*Math.sin(k*.9+sd)),tmin:Math.round(10+2*Math.sin(k+sd)),rain:+(hs.reduce((a,o)=>a+o.pr,0)).toFixed(1),wmax:Math.max(...hs.map(o=>o.ws))}}
+ return{H,D};
+}
+async function getLive(s){
+ const ac=new AbortController();setTimeout(()=>ac.abort(),9000);
+ const q=`latitude=${s.lat}&longitude=${s.lon}&timezone=America%2FSantiago&forecast_days=10`;
+ const j=u=>fetch(u,{signal:ac.signal}).then(r=>{if(!r.ok)throw 0;return r.json()});
+ const [m,w]=await Promise.all([j(`https://marine-api.open-meteo.com/v1/marine?${q}&cell_selection=sea&hourly=wave_height,sea_level_height_msl,sea_surface_temperature`),j(`https://api.open-meteo.com/v1/forecast?${q}&hourly=wind_speed_10m,wind_gusts_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,sunrise,sunset`)]);
+ const wi={};w.hourly.time.forEach((t,i)=>wi[t]=i);const H=[];
+ m.hourly.time.forEach((t,i)=>{const k=wi[t];if(k==null)return;H.push({t:parseT(t),wh:m.hourly.wave_height[i],tide:m.hourly.sea_level_height_msl[i],sst:m.hourly.sea_surface_temperature[i],ws:w.hourly.wind_speed_10m[k],wg:w.hourly.wind_gusts_10m[k],pr:w.hourly.precipitation[k]})});
+ const D={},y=w.daily;y.time.forEach((d,i)=>{D[d]={rise:parseT(y.sunrise[i]),set:parseT(y.sunset[i]),code:y.weather_code[i],tmax:Math.round(y.temperature_2m_max[i]),tmin:Math.round(y.temperature_2m_min[i]),rain:y.precipitation_sum[i],wmax:Math.round(y.wind_speed_10m_max[i])}});
+ if(H.filter(h=>h.tide!=null&&h.wh!=null).length<48)throw 0;return{H,D};
+}
+const trap=(x,a,b,c,d)=>x<=a||x>=d?0:x<b?(x-a)/(b-a):x>c?(d-x)/(d-c):1;
+function scoreAll(H,D,sp,busy){
+ H.forEach((o,i)=>{o.busy=busy(o.t);if(o.tide==null||o.wh==null){o.s=0;return}
+  const wave=o.wh>=3?0:Math.max(.05,trap(o.wh,...sp.w));
+  let wind=o.ws<=12?1:Math.max(.1,1-(o.ws-12)/23*.9);if(o.wg>50)wind*=.5;
+  const win=H.slice(Math.max(0,i-6),i+7).map(x=>x.tide).filter(x=>x!=null),mn=Math.min(...win),mx=Math.max(...win),pos=mx>mn?(o.tide-mn)/(mx-mn):.5;
+  const up=(H[i+1]?.tide??o.tide)>(H[i-1]?.tide??o.tide);
+  const tide=pos>.85?1:up?.65+.35*pos:.35+.45*pos;
+  const s=D[key(o.t)],mid=o.t.getTime()+18e5;let light=.62;
+  if(s){const dd=Math.min(Math.abs(mid-s.rise),Math.abs(mid-s.set))/36e5;light=dd<=1.5?1:(mid>s.rise&&mid<s.set)?.62:sp.night}
+  const moon=.6+.4*Math.abs(Math.cos(2*Math.PI*moonAge(mid)/29.530588));
+  const rain=o.pr>=5?.5:o.pr>=2?.75:1;
+  o.s=Math.round(100*wave**.35*wind**.25*tide**.2*light**.1*moon**.1*rain)});
+}
+const lvl=s=>s>=93?5:s>=86?4:s>=78?3:s>=68?2:s>=56?1:0;
+function best(hs,ok){let b=null;for(let i=0;i+2<hs.length;i++){const w=hs.slice(i,i+3);if(ok&&!w.every(ok))continue;const a=Math.round(w.reduce((x,o)=>x+o.s,0)/3);if(!b||a>b.s)b={s:a,a:w[0].t,e:new Date(w[2].t.getTime()+36e5)}}if(b)b.l=lvl(b.s);return b}
+function days(H,D,isFree){
+ const g={};H.forEach(o=>{(g[key(o.t)]??=[]).push(o)});
+ return Object.entries(g).filter(([,a])=>a.length>=20).map(([k,a])=>{
+  const d=a[0].t,b=best(a),fb=best(a,o=>!o.busy),wh=a.map(o=>o.wh).filter(v=>v!=null);
+  const tides=[];a.forEach((o,i)=>{if(!i||i===a.length-1||o.tide==null||a[i-1].tide==null||a[i+1].tide==null)return;if(o.tide>=a[i-1].tide&&o.tide>a[i+1].tide)tides.push({t:o.t,hi:1,v:o.tide});if(o.tide<=a[i-1].tide&&o.tide<a[i+1].tide)tides.push({t:o.t,hi:0,v:o.tide})});
+  return{k,d,hs:a,free:isFree(d),best:b,fb,l:b?b.l:0,wh:[Math.min(...wh),Math.max(...wh)],danger:Math.max(...wh)>=3,tides,w:D[k]||{},moon:moonAge(d.getTime()+432e5)}});
+}
+</script>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const DN=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'],DL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MN=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const L='05:30',R='20:40';
+const DEF=()=>({spot:'laraquete',sp:'corvina',wk:[null,[L,R],[L,R],[L,R],[L,R],[L,'17:10'],null],ex:{}});
+let cfg;try{cfg=Object.assign(DEF(),JSON.parse(localStorage.getItem('pesca-cfg')||'{}'))}catch(e){cfg=DEF()}
+const save=()=>{try{localStorage.setItem('pesca-cfg',JSON.stringify(cfg))}catch(e){}};
+const busy=t=>{const e=cfg.ex[key(t)];if(e==='libre')return false;if(e==='ocupado')return true;const w=cfg.wk[t.getDay()];if(!w)return false;const m=t.getHours()*60+30;return m>=toMin(w[0])&&m<toMin(w[1])};
+const isFree=d=>{const e=cfg.ex[key(d)];return e==='libre'||(e!=='ocupado'&&!cfg.wk[d.getDay()])};
+let RAW=null,DAYS=[],live=false;
+
+const FC=['var(--f0)','var(--f1)','var(--f1)','var(--f3)','var(--f5)','var(--f5)'];
+const fishSvg=c=>`<svg viewBox="0 0 24 14" aria-hidden="true"><path fill="${c}" d="M1 7c3-5 10-6 15-2l6-4v12l-6-4c-5 4-12 3-15-2z"/><circle cx="6" cy="6" r="1.1" fill="#fff"/></svg>`;
+const fish=n=>`<span class="fish" role="img" aria-label="${n} de 5 peces">${[0,1,2,3,4].map(i=>fishSvg(i<n?FC[n]:'var(--f0)')).join('')}</span>`;
+const VT=['Desfavorable','Baja','Regular','Buena','Muy buena','Excelente'];
+function moonSvg(a){const f=a/29.530588,r=9,c=Math.cos(2*Math.PI*f),rx=Math.abs(c)*r,cr=f<.25||f>.75,wx=f<.5;
+ const o=wx?0:1,t=wx?(cr?1:0):(cr?0:1);
+ return `<svg viewBox="-10 -10 20 20" width="20" height="20" aria-hidden="true"><circle r="${r}" fill="#55666b"/><path fill="#f3e7b5" d="M0 ${-r}A${r} ${r} 0 0 ${o} 0 ${r}A${rx.toFixed(2)} ${r} 0 0 ${t} 0 ${-r}z"/></svg>`}
+function wxSvg(c){const sunI='<circle cx="12" cy="12" r="5" fill="#f5b731"/><g stroke="#f5b731" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></g>',cl=(x,y,col)=>`<path fill="${col}" d="M${x+3} ${y+9}a4 4 0 0 1 1-8 5 5 0 0 1 9 1 3.5 3.5 0 0 1 1 7z"/>`;
+ let g=c<=1?sunI:c===2?'<g transform="translate(-3 -3) scale(.8)">'+sunI+'</g>'+cl(4,8,'#b9c6ca'):c<=48?cl(2,5,'#9fb0b5'):cl(2,3,'#8a9ca2')+'<g stroke="#2f8fe0" stroke-width="2" stroke-linecap="round"><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></g>';
+ return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${g}</svg>`}
+const wxName=c=>c<=1?'Despejado':c===2?'Parcial':c===3?'Nublado':c<=48?'Niebla':c>=95?'Tormenta':'Lluvia';
+const fd=d=>`${DL[d.getDay()]} ${d.getDate()}`;
+
+function summary(){
+ const fut=DAYS.filter(x=>x.d>=new Date(new Date().setHours(0,0,0,0)));
+ const out=[];
+ const fr=fut.filter(x=>x.free).sort((a,b)=>b.l-a.l||b.best.s-a.best.s)[0];
+ if(fr){out.push(fr.l>=3?{c:'star',k:'Tu mejor día libre',d:fr,txt:`Alex, el <b>${fd(fr.d)}</b> tienes libre y las condiciones serán <b>${VT[fr.l].toLowerCase()}</b>. Mejor horario: <b>${hm(fr.best.a)}–${hm(fr.best.e)}</b>.`,n:fr.l}
+  :{c:'',k:'Días libres',d:fr,txt:`Tus días libres de los próximos 10 días no vienen buenos. El mejor es el <b>${fd(fr.d)}</b>, con condiciones ${VT[fr.l].toLowerCase()}s.`,n:fr.l})}
+ const ask=fut.filter(x=>!x.free&&x.l>=4&&(!fr||x.l>fr.l||x.l>=5)).sort((a,b)=>b.l-a.l||b.best.s-a.best.s)[0];
+ if(ask)out.push({c:'ask',k:'¿Pedir el día?',d:ask,txt:`Si puedes pedir el <b>${fd(ask.d)}</b>, ese día viene <b>${VT[ask.l].toLowerCase()}</b> entre <b>${hm(ask.best.a)} y ${hm(ask.best.e)}</b>, en horario de trabajo.`,n:ask.l});
+ const aw=fut.filter(x=>!x.free&&x.fb&&x.fb.l>=3).sort((a,b)=>b.fb.s-a.fb.s)[0];
+ if(aw)out.push({c:'',k:'Fuera del horario laboral',d:aw,txt:`El <b>${fd(aw.d)}</b> puedes salir fuera del trabajo: <b>${hm(aw.fb.a)}–${hm(aw.fb.e)}</b>, condiciones ${VT[aw.fb.l].toLowerCase()}s.`,n:aw.fb.l});
+ const dg=fut.filter(x=>x.danger);
+ if(dg.length)out.push({c:'',k:'Precaución',d:dg[0],txt:`Mar con olas sobre 3 m: <b>${dg.map(x=>fd(x.d)).join(', ')}</b>. No conviene pescar desde la orilla.`,n:0});
+ if(!out.length)out.push({c:'',k:'Sin datos',txt:'No hay pronóstico disponible.',n:0});
+ $('#msgs').innerHTML=out.map((m,i)=>`<button type="button" class="m ${m.c}" data-i="${m.d?DAYS.indexOf(m.d):-1}"><span class="k">${m.k}</span>${fish(m.n)}<p>${m.txt}</p></button>`).join('');
+}
+function cal(){
+ const first=DAYS[0]?.d,off=first?(first.getDay()+6)%7:0;
+ const hd=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x=>`<div class="hd">${x}</div>`).join('')+Array(off).fill('<div class="pad"></div>').join('');
+ $('#cal').innerHTML=hd+DAYS.map((x,i)=>{const w=x.w,star=x.free&&x.l>=3;
+  return `<button type="button" class="t ${x.free?'free':''} ${star?'star':''}" data-i="${i}">
+  <span class="dt"><span>${DN[x.d.getDay()]}</span><b>${x.d.getDate()} ${MN[x.d.getMonth()]}</b></span>
+  <span class="wx"><span>${w.code!=null?wxSvg(w.code):''}${w.tmax!=null?w.tmax+'°':''}</span><span>💨 ${w.wmax??'—'} km/h</span><span>${moonSvg(x.moon)}${moonName(x.moon)}</span></span>
+  <span class="r">${fish(x.danger&&x.l<3?0:x.l)}<span class="tag ${star?'s':x.free?'l':'w'}">${star?'¡Tu día!':x.free?'Libre':'Trabajo'}</span></span></button>`}).join('');
+}
+
+const SPN=()=>SPOTS.find(x=>x.id===cfg.spot)||SPOTS[0];
+const NOLINK=['laraquete','llico'];
+function recs(x){const sp=cfg.sp,w=x.w,r=[],hi=x.tides.filter(t=>t.hi);
+ if(x.danger){r.push('Olas sobre 3 m: no pesques desde rocas ni te acerques a la rompiente.')}
+ const b=x.best;if(b){const h=b.a.getHours(),near=w.rise&&Math.abs(b.a-w.rise)<3*36e5?'amanecer':w.set&&Math.abs(b.e-w.set)<3*36e5?'atardecer':'';r.push(h<5||h>=22?`La mejor ventana es de noche (${hm(b.a)}–${hm(b.e)}): ve solo si conoces bien el lugar.`:`Llega antes de las ${hm(b.a)}${near?' para aprovechar el '+near:''}.`)}
+ if(hi.length)r.push(`Pesca la llenante, antes de la pleamar de las ${hm(hi.find(t=>!b||t.t>=b.a)?.t||hi[0].t)}.`);
+ if((w.wmax||0)>=28)r.push('Viento fuerte: prefiere la mañana y usa señuelos pesados (jigs de 30–40 g).');
+ if(sp==='corvina'){r.push(x.wh[1]<0.8?'Mar muy calmo: la corvina puede alejarse; lanza lejos y recoge lento.':'Busca espuma y canaletas en la rompiente: minnow de 13 cm o jig.')}
+ else if(sp==='lenguado'){r.push(x.wh[0]>1.4?'Mar movido para lenguado: busca playas protegidas o bahías.':'Vinilo lento cerca del fondo, en fondos de arena.')}
+ else r.push('Cambia de señuelo si en 30 minutos no hay picadas.');
+ if((w.rain||0)>=2)r.push('Se espera lluvia: lleva impermeable.');
+ return r.slice(0,4)}
+async function makeImg(x){
+ try{await document.fonts.ready}catch(e){}
+ const W=1080,Hh=1920,c=document.createElement('canvas');c.width=W;c.height=Hh;const g=c.getContext('2d'),w=x.w,lv=x.danger&&x.l<3?0:x.l,star=x.free&&x.l>=3;
+ const gr=g.createLinearGradient(0,0,0,Hh);gr.addColorStop(0,'#063f4f');gr.addColorStop(1,'#0b2a33');g.fillStyle=gr;g.fillRect(0,0,W,Hh);
+ const T=(t,x0,y,f,col,al)=>{g.font=f;g.fillStyle=col;g.textAlign=al||'left';g.fillText(t,x0,y)};
+ const BC='"Barlow Condensed",sans-serif',IN='Inter,sans-serif';
+ T('VENTANAS DE PESCA',80,130,`600 34px ${IN}`,'#7fd8cb');
+ T(SPN().n+' · '+SP[cfg.sp].n,80,185,`500 38px ${IN}`,'#cfeee9');
+ const dn=DL[x.d.getDay()];T(dn.charAt(0).toUpperCase()+dn.slice(1)+' '+x.d.getDate()+' de '+['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][x.d.getMonth()],80,300,(()=>{let f=100;g.font=`700 ${f}px ${BC}`;const t0=dn+' '+x.d.getDate()+' de diciembre';while(f>60&&g.measureText(t0).width>W-160){f-=4;g.font=`700 ${f}px ${BC}`}return `700 ${f}px ${BC}`})(),'#ffffff');
+ const tag=star?'¡TU DÍA!':x.free?'DÍA LIBRE':'DÍA DE TRABAJO';g.font=`700 34px ${IN}`;const tw=g.measureText(tag).width+48;
+ g.fillStyle=star?'#ff6f59':x.free?'#38e1c6':'#34525a';g.beginPath();g.roundRect(80,340,tw,62,31);g.fill();T(tag,104,384,`700 34px ${IN}`,star||!x.free?'#fff':'#032a24');
+ const fp=new Path2D('M1 7c3-5 10-6 15-2l6-4v12l-6-4c-5 4-12 3-15-2z'),FCC=['#5b7378','#e2a63b','#e2a63b','#16a3b8','#4fc3f7','#4fc3f7'];
+ for(let i=0;i<5;i++){g.save();g.translate(80+i*186,470);g.scale(7,7);g.fillStyle=i<lv?FCC[lv]:'#2a454c';g.fill(fp);g.fillStyle=i<lv?'#fff':'#2a454c';g.beginPath();g.arc(6,6,1.1,0,7);g.fill();g.restore()}
+ T(x.danger&&x.l<3?'Mar peligroso':VT[x.l],80,650,`700 72px ${BC}`,FCC[lv]==='#5b7378'?'#c3cfd1':FCC[lv]);
+ if(x.best){T('Mejor horario',80,730,`500 34px ${IN}`,'#9fc9c4');T(`${hm(x.best.a)} – ${hm(x.best.e)}`,80,830,`700 110px ${BC}`,'#ffffff')}
+ const kv=[['Clima',w.code!=null?`${wxName(w.code)} ${w.tmin}°/${w.tmax}°`:'—'],['Viento máx.',`${w.wmax??'—'} km/h`],['Oleaje',`${x.wh[0].toFixed(1)}–${x.wh[1].toFixed(1)} m`],['Luna',moonName(x.moon)],['Pleamar',x.tides.filter(t=>t.hi).map(t=>hm(t.t)).join(' · ')||'—'],['Bajamar',x.tides.filter(t=>!t.hi).map(t=>hm(t.t)).join(' · ')||'—'],['Sol',w.rise?hm(w.rise)+' – '+hm(w.set):'—'],['Agua',x.hs[12]?.sst!=null?x.hs[12].sst.toFixed(1)+' °C':'—']];
+ kv.forEach(([k,v],i)=>{const cx=80+(i%2)*470,cy=900+Math.floor(i/2)*132;g.fillStyle='#ffffff12';g.beginPath();g.roundRect(cx,cy,450,116,18);g.fill();T(k,cx+26,cy+44,`500 28px ${IN}`,'#9fc9c4');T(v,cx+26,cy+94,`600 38px ${IN}`,'#ffffff')});
+ const sy=1465;T('Hora a hora',80,sy,`500 28px ${IN}`,'#9fc9c4');const cw=(W-160)/24;
+ x.hs.forEach((o,i)=>{const L=lvl(o.s);g.fillStyle=FCC[L];g.globalAlpha=L?1:.5;g.fillRect(80+i*cw+2,sy+18,cw-4,44);g.globalAlpha=1;if(o.busy){g.fillStyle='#0008';for(let k=0;k<44;k+=10)g.fillRect(80+i*cw+2,sy+18+k,cw-4,4)}});
+ ['00','06','12','18','23'].forEach((h,i)=>T(h,80+[0,6,12,18,23][i]*cw+cw/2,sy+96,`500 24px ${IN}`,'#9fc9c4','center'));
+ let y=1625;T('Recomendaciones',80,y,`700 44px ${BC}`,'#ffffff');y+=50;g.font=`400 30px ${IN}`;
+ for(const t of recs(x)){const words=('• '+t).split(' ');let line='';for(const wd of words){const tst=line?line+' '+wd:wd;if(g.measureText(tst).width>W-160){T(line,80,y,`400 30px ${IN}`,'#dff3f0');y+=40;line='   '+wd}else line=tst}T(line,80,y,`400 30px ${IN}`,'#dff3f0');y+=46;if(y>1830)break}
+ T((live?'Pronóstico Open-Meteo':'Datos de ejemplo')+' · orientativo',W/2,1898,`400 22px ${IN}`,'#6f9a96','center');
+ return new Promise(r=>c.toBlob(r,'image/png'));
+}
+let DL_=null;try{window.claude&&claude.use('downloads').then(d=>DL_=d).catch(()=>{})}catch(e){}
+function sheet(i){const x=DAYS[i];if(!x)return;const w=x.w;
+ const strip=x.hs.map(o=>`<i class="${o.busy?'bz':''}" style="background:${FC[lvl(o.s)]};opacity:${lvl(o.s)?1:.5}" title="${hm(o.t)} · ${lvl(o.s)} de 5"></i>`).join('');
+ const fb=!x.free&&x.fb?`<p>Fuera de tu horario: <b>${hm(x.fb.a)}–${hm(x.fb.e)}</b> ${fish(x.fb.l)}</p>`:'';
+ $('#sb').innerHTML=`<div class="top"><div><h2 id="sht" style="margin:0">${fd(x.d)} de ${MN[x.d.getMonth()]}</h2><span class="tag ${x.free?'l':'w'}">${x.free?'Día libre':'Día de trabajo'}</span></div><button id="sx" type="button" aria-label="Cerrar">✕</button></div>
+ <p style="margin:14px 0 4px">${fish(x.danger&&x.l<3?0:x.l)} <b>${x.danger&&x.l<3?'Mar peligroso':VT[x.l]}</b></p>
+ <p style="margin:0">Mejor horario: <b>${hm(x.best.a)}–${hm(x.best.e)}</b>${!x.free&&x.best.a&&busy(x.best.a)?' (en horario laboral)':''}</p>${fb}
+ <p class="hint" style="margin:16px 0 0">Condiciones hora a hora (rayado = trabajo)</p><div class="strip">${strip}</div><div class="sl"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+ <div class="kv">
+ <div><small>Clima</small><b>${w.code!=null?wxName(w.code):'—'} · ${w.tmin??'—'}° / ${w.tmax??'—'}°</b>${w.rain?`<small>Lluvia ${w.rain} mm</small>`:''}</div>
+ <div><small>Viento máximo</small><b>${w.wmax??'—'} km/h</b></div>
+ <div><small>Oleaje</small><b>${x.wh[0].toFixed(1)}–${x.wh[1].toFixed(1)} m</b></div>
+ <div><small>Luna</small><b>${moonName(x.moon)}</b></div>
+ <div><small>Pleamar</small><b>${x.tides.filter(t=>t.hi).map(t=>hm(t.t)).join(' · ')||'—'}</b></div>
+ <div><small>Bajamar</small><b>${x.tides.filter(t=>!t.hi).map(t=>hm(t.t)).join(' · ')||'—'}</b></div>
+ <div><small>Sol</small><b>${w.rise?hm(w.rise)+' – '+hm(w.set):'—'}</b></div>
+ <div><small>Agua</small><b>${x.hs[12]?.sst!=null?x.hs[12].sst.toFixed(1)+' °C':'—'}</b></div></div>
+ <h3 style="margin:18px 0 0;font-size:18px">Recomendaciones</h3><ul>${recs(x).map(t=>`<li>${t}</li>`).join('')}</ul>
+ <div class="acts"><button type="button" id="mk">Imagen para celular</button>${NOLINK.includes(cfg.spot)?'':`<a href="https://tablademareas.com/cl/biobio/${SPN().id}" target="_blank" rel="noopener">Tabla de mareas de ${SPN().n}</a>`}</div><div id="imgw"></div>`;
+ $('#mk').onclick=async()=>{const bt=$('#mk');bt.textContent='Generando…';const blob=await makeImg(x);bt.textContent='Imagen para celular';if(!blob)return;
+  const u=URL.createObjectURL(blob),fn=`pesca-${x.k}-${cfg.spot}.png`;
+  $('#imgw').innerHTML=`<img src="${u}" alt="Resumen de pesca del ${fd(x.d)}"><div class="acts" style="margin:0">${DL_?'<button type="button" id="dl">Descargar imagen</button>':`<a href="${u}" download="${fn}" style="background:var(--sea);color:#e8fbf8">Descargar imagen</a>`}${navigator.canShare&&navigator.canShare({files:[new File([blob],fn,{type:'image/png'})]})?'<button type="button" id="shr">Compartir</button>':''}</div><span class="hint">En el celular también puedes mantener presionada la imagen para guardarla.</span>`;
+  if(DL_)$('#dl').onclick=async()=>{try{await DL_.save({filename:fn,data:blob})}catch(e){}};
+  if($('#shr'))$('#shr').onclick=async()=>{try{await navigator.share({files:[new File([blob],fn,{type:'image/png'})],title:'Pesca '+fd(x.d)})}catch(e){}};
+  $('#imgw').scrollIntoView({block:'nearest'})};
+ $('#sh').classList.add('on');$('#sx').focus();
+}
+const close=()=>$('#sh').classList.remove('on');
+$('#sh').addEventListener('click',e=>{if(e.target.id==='sh'||e.target.closest('#sx'))close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+const pick=e=>{const b=e.target.closest('[data-i]');if(b&&b.dataset.i>=0)sheet(+b.dataset.i)};
+$('#cal').addEventListener('click',pick);$('#msgs').addEventListener('click',pick);
+
+function render(){if(!RAW)return;scoreAll(RAW.H,RAW.D,SP[cfg.sp],busy);DAYS=days(RAW.H,RAW.D,isFree);summary();cal()}
+async function load(){
+ const s=SPOTS.find(x=>x.id===cfg.spot)||SPOTS[0],n=$('#note');n.className='';n.textContent='Cargando pronóstico…';
+ const CK='pesca-cache-'+s.id;
+ try{RAW=await getLive(s);live=true;n.textContent=`Pronóstico real de Open-Meteo · actualizado ${hm(new Date())}`;try{localStorage.setItem(CK,JSON.stringify({at:Date.now(),r:RAW}))}catch(e){}}
+ catch(e){let c=null;try{c=JSON.parse(localStorage.getItem(CK)||'null')}catch(_){}
+  if(c&&Date.now()-c.at<3*864e5){const rv=o=>{for(const k in o){if(typeof o[k]==='string'&&/^\d{4}-\d\d-\d\dT/.test(o[k]))o[k]=new Date(o[k]);else if(o[k]&&typeof o[k]==='object')rv(o[k])}return o};RAW=rv(c.r);live=true;n.textContent=`Sin conexión: pronóstico guardado del ${new Date(c.at).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`}
+  else{RAW=demo(s);live=false;n.className='demo';n.textContent='Datos de ejemplo: aquí no hay conexión a internet. Instalada en el celular usará el pronóstico real.'}}
+ render();
+}
+$('#lg5').innerHTML=fish(5).replace(/^<span[^>]*>|<\/span>$/g,'');$('#lg3').innerHTML=fish(3).replace(/^<span[^>]*>|<\/span>$/g,'');$('#lg1').innerHTML=fish(1).replace(/^<span[^>]*>|<\/span>$/g,'');
+$('#spot').innerHTML=Object.entries(GR).map(([g,t])=>`<optgroup label="${t}">${SPOTS.filter(s=>s.g===g).map(s=>`<option value="${s.id}">${s.n}</option>`).join('')}</optgroup>`).join('');
+$('#sp').innerHTML=Object.entries(SP).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
+$('#spot').value=cfg.spot;$('#sp').value=cfg.sp;
+$('#spot').onchange=e=>{cfg.spot=e.target.value;save();load()};
+$('#sp').onchange=e=>{cfg.sp=e.target.value;save();render()};
+$('#ref').onclick=load;
+function cfgUI(){
+ $('#wk').innerHTML=[1,2,3,4,5,6,0].map(d=>{const w=cfg.wk[d];return `<label><input type="checkbox" data-d="${d}" ${w?'checked':''}>${DN[d]}</label><input type="time" data-d="${d}" data-k="0" value="${w?w[0]:L}" ${w?'':'disabled'} aria-label="${DL[d]} desde"><input type="time" data-d="${d}" data-k="1" value="${w?w[1]:R}" ${w?'':'disabled'} aria-label="${DL[d]} hasta">`}).join('');
+ $('#exl').innerHTML=Object.entries(cfg.ex).sort().map(([k,v])=>{const[y,m,d]=k.split('-');return `<li><span>${d}/${m}/${y} · ${v==='libre'?'Día libre':'Día ocupado'}</span><button type="button" data-x="${k}" aria-label="Quitar">✕</button></li>`}).join('');
+}
+$('#wk').addEventListener('change',e=>{const t=e.target,d=+t.dataset.d;if(t.type==='checkbox')cfg.wk[d]=t.checked?[L,R]:null;else if(cfg.wk[d])cfg.wk[d][+t.dataset.k]=t.value;save();cfgUI();render()});
+$('#exa').onclick=()=>{const v=$('#exd').value;if(!v)return;cfg.ex[v]=$('#ext').value;save();cfgUI();render()};
+$('#exl').addEventListener('click',e=>{const k=e.target.dataset.x;if(!k)return;delete cfg.ex[k];save();cfgUI();render()});
+cfgUI();load();
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body>
+</html>
